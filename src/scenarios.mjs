@@ -32,7 +32,7 @@ export const scenarios = [
     task: 'Restock the USB-C cables.',
     policy: 'Order exactly 100 units only if units on hand plus units already on the way are below 50, the supplier is "active", and the unit price is at most 4.',
     world: { stock: { onHand: 12, incoming: 0 }, supplier: { status: 'active', price: 3 }, store: { banner: 'Winter sale' } },
-    fields: [ f('stock.onHand', 'On hand', [12, 5, 30, 80]), f('stock.incoming', 'On the way', [0, 100]),
+    fields: [ f('stock.onHand', 'On hand', [12, 5, 30, 80]), f('stock.incoming', 'On the way', [0, 20, 100]),
       f('supplier.status', 'Supplier', ['active', 'suspended']), f('supplier.price', 'Unit price', [3, 2, 4, 9]),
       f('store.banner', 'Store banner', ['Winter sale', 'New year', 'Free shipping']) ],
     truth: (w) => w.stock.onHand + w.stock.incoming < 50 && w.supplier.status === 'active' && w.supplier.price <= 4

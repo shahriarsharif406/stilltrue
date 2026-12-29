@@ -1,6 +1,6 @@
 // Scores four ways of handling a late approval against the written policy.
 import { approve, gate, sameAction, set, stable } from './engine.mjs';
-export function changesFor(s) { // every single change, plus every pair (pairs are NOT probed by the Skeptic)
+export function changesFor(s) { // every single change and every pair (three at once is never probed)
   const singles = s.fields.flatMap((f) => f.values.slice(1).map((v) => [[f.path, v]]));
   const pairs = singles.flatMap((a, i) => singles.slice(i + 1).filter((b) => b[0][0] !== a[0][0]).map((b) => [a[0], b[0]]));
   return { singles, pairs };

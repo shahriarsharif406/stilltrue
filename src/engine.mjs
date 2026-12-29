@@ -10,6 +10,8 @@ export const stable = (v) => JSON.stringify(v, (_, x) =>
 export const sameAction = (a, b) => stable(a ?? null) === stable(b ?? null);
 
 export function holds(c, world) {
+  if (c.op === 'never') // two facts that are only unsafe together
+    return Array.isArray(c.all) && c.all.every((x) => get(world, x.path) !== undefined) && !c.all.every((x) => holds(x, world));
   const v = get(world, c.path);
   if (v === undefined) return false;
   switch (c.op) {
@@ -56,6 +58,27 @@ export function deriveConditions(world, probes, answers) {
   });
 }
 
+// Pairs are only worth probing when each change was harmless on its own.
+export function makePairProbes(world, probes, answers) {
+  const safe = probes.filter((p) => answers.get(p.id) === true);
+  return safe.flatMap((a, i) => safe.slice(i + 1).filter((b) => b.path !== a.path)
+    .map((b) => ({ changes: [a, b], world: set(set(world, a.path, a.value), b.path, b.value) })))
+    .map((p, id) => ({ id, ...p }));
+}
+
+// A flipping pair becomes a "not both" rule. For numbers it covers the same direction and beyond.
+export function derivePairConditions(world, pairs, answers) {
+  const part = ({ path, value }) => typeof value !== 'number' ? { path, op: 'eq', value }
+    : { path, op: value > get(world, path) ? 'gte' : 'lte', value };
+  const rules = pairs.filter((p) => answers.get(p.id) !== true)
+    .map((p) => ({ op: 'never', all: p.changes.map(part), source: 'skeptic' }));
+  // Drop a rule that a looser rule already covers.
+  const covers = (x, y) => x.path === y.path && x.op === y.op &&
+    (x.op === 'eq' ? x.value === y.value : x.op === 'gte' ? x.value <= y.value : x.value >= y.value);
+  const covered = (r, by) => by.all.every((x) => r.all.some((y) => covers(x, y)));
+  return rules.filter((r, i) => !rules.some((o, j) => i !== j && covered(r, o) && (!covered(o, r) || j < i)));
+}
+
 export function checkPlan(plan, scenario, world) {
   if (!plan?.action || !scenario.tools.includes(plan.action.tool)) throw new Error('plan: unknown or missing tool');
   if (!Array.isArray(plan.conditions)) throw new Error('plan: conditions missing');
@@ -71,20 +94,28 @@ export async function propose(scenario, world, model) {
   const own = checkPlan(plan, scenario, world);
   trace.push({ agent: 'planner', note: `proposed ${plan.action.tool}, named ${own.length} condition(s)` });
   const probes = makeProbes(world, scenario.fields);
-  let found, degraded = false;
+  let found, degraded = false, disputed = false, tried = 0;
   try {
-    const answers = await model.probe(scenario, plan.action, probes);
-    found = deriveConditions(world, probes, answers);
-    trace.push({ agent: 'skeptic', note: `tried ${probes.length} changed worlds, ${found.length} condition(s) mattered` });
-  } catch (e) {
+    // id -1 is the unchanged world: a control that shows whether the two agents agree at all.
+    const answers = await model.probe(scenario, plan.action, [{ id: -1, world }, ...probes]);
+    if (answers.get(-1) !== true) {
+      disputed = true;
+      throw new Error('Skeptic disagrees with the proposal on the unchanged facts');
+    }
+    const pairs = makePairProbes(world, probes, answers);
+    const together = pairs.length ? await model.probe(scenario, plan.action, pairs) : new Map();
+    found = [...deriveConditions(world, probes, answers), ...derivePairConditions(world, pairs, together)];
+    tried = probes.length + pairs.length;
+    trace.push({ agent: 'skeptic', note: `tried ${probes.length} single changes and ${pairs.length} pairs, ${found.length} condition(s) mattered` });
+  } catch (err) {
     degraded = true;
     found = scenario.fields.map((f) => ({ path: f.path, op: 'eq', value: get(world, f.path), source: 'fail-closed' }));
-    trace.push({ agent: 'skeptic', note: `unavailable (${e.message}); guarding every watched fact` });
+    trace.push({ agent: 'skeptic', note: `${err.message}; guarding every watched fact` });
   }
-  const have = new Set(own.map((c) => stable([c.path, c.op, c.value])));
+  const have = new Set(own.map((c) => stable([c.path, c.op, c.value, c.all])));
   const pinned = new Set(own.filter((c) => c.op === 'eq').map((c) => c.path)); // already the strictest possible
-  const conditions = [...own, ...found.filter((c) => !have.has(stable([c.path, c.op, c.value])) && !pinned.has(c.path))];
-  return { action: plan.action, reason: plan.reason ?? '', conditions, plannerOnly: own, degraded, trace };
+  const conditions = [...own, ...found.filter((c) => !have.has(stable([c.path, c.op, c.value, c.all])) && !pinned.has(c.path))];
+  return { action: plan.action, reason: plan.reason ?? '', conditions, plannerOnly: own, degraded, disputed, tried, trace };
 }
 
 export const approve = (proposal, world) =>
@@ -95,7 +126,9 @@ export function gate(approval, liveWorld, action = approval.action) {
   if (approval.used) return { run: false, why: 'approval already used', broken: [] };
   if (!sameAction(action, approval.action)) return { run: false, why: 'action differs from what was approved', broken: [] };
   const broken = approval.conditions.filter((c) => !holds(c, liveWorld))
-    .map((c) => ({ ...c, then: get(approval.seen, c.path), now: get(liveWorld, c.path) }));
+    .map((c) => c.op === 'never'
+      ? { ...c, all: c.all.map((x) => ({ ...x, then: get(approval.seen, x.path), now: get(liveWorld, x.path) })) }
+      : { ...c, then: get(approval.seen, c.path), now: get(liveWorld, c.path) });
   if (broken.length) return { run: false, why: 'the facts behind this approval changed', broken };
   approval.used = true; // claim before the side effect
   return { run: true, why: 'every condition still holds', broken: [] };

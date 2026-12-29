@@ -10,7 +10,7 @@ const live = process.argv.includes('--live');
 if (live && !process.env.GEMINI_API_KEY) { console.error('GEMINI_API_KEY is not set'); process.exit(1); }
 const results = { at: new Date().toISOString(), mode: live ? 'gemini' : 'practice (no AI)', scenarios: [] };
 for (const s of scenarios) {
-  const model = live ? gemini(process.env.GEMINI_API_KEY, fetch, 5000) : practice;
+  const model = live ? gemini(process.env.GEMINI_API_KEY, fetch, 5000, 180000) : practice;
   try {
     const p = await propose(s, s.world, model), { singles, pairs } = changesFor(s);
     results.scenarios.push({ id: s.id, proposedCorrectly: sameAction(p.action, s.truth(s.world)), degraded: p.degraded,

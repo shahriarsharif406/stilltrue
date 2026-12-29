@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An approval that expires when the facts behind it change.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a0a3d'/%3E%3Cpath d='M8 17l6 6 11-13' fill='none' stroke='%23ffd23f' stroke-width='4'/%3E%3C/svg%3E">
 <title>StillTrue — your yes expires when the facts change</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -26,10 +28,12 @@
       <li><button id="run" disabled>4. Run it now</button></li>
     </ol>
     <div id="outcome" aria-live="assertive"></div>
+    <button id="stress" hidden>Stress test: try every change</button>
+    <div id="report"></div>
     <details><summary>Agent trace</summary><ul id="trace"></ul></details>
   </section>
 </main>
-<footer>All data is invented and nothing real is executed. Combined changes can still slip past: the Skeptic tests one fact at a time.</footer>
+<footer>All data is invented and nothing real is executed. The Skeptic tests changes one and two at a time; three together can still slip past.</footer>
 <script type="module" src="app.mjs"></script>
 </body>
 </html>

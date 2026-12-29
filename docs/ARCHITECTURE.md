@@ -16,7 +16,9 @@ flowchart LR
 | Part | File | Model call? |
 |---|---|---|
 | Planner: proposes one action and names what it depends on | src/gemini.mjs | yes |
-| Skeptic: decides each changed world without seeing the proposal | src/gemini.mjs | yes, one batched call |
+| Skeptic: decides each changed world without seeing the proposal | src/gemini.mjs | yes, one call for single changes, one for pairs |
+| Control: the unchanged world must match the proposal, or the person is warned | src/engine.mjs | no |
+| Receipt and `guard()` wrapper | src/receipt.mjs, src/guard.mjs | no |
 | Condition derivation and merge | src/engine.mjs | no |
 | Gate | src/engine.mjs | no |
 

@@ -1,7 +1,8 @@
 import { approve, gate, propose, sameAction } from './src/engine.mjs';
 import { scenarios } from './src/scenarios.mjs';
 import { practice } from './src/practice.mjs';
-import { applyChange } from './src/compare.mjs';
+import { applyChange, changesFor, score } from './src/compare.mjs';
+import { receipt } from './src/receipt.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
@@ -10,6 +11,9 @@ let s, proposal, approval, changes;
 
 const label = (path) => s.fields.find((f) => f.path === path).label;
 const show = (v) => Array.isArray(v) ? v.join(' / ') : String(v);
+const sentence = (c) => c.op === 'never'
+  ? `Not both: ${c.all.map((x) => `${label(x.path)} ${words[x.op]} ${show(x.value)}`).join(' and ')}`
+  : `${label(c.path)} ${words[c.op]} ${show(c.value)}`;
 const describe = (a) => `${a.tool.replaceAll('_', ' ')}: ${Object.entries(a.args).map(([k, v]) => `${k} ${v}`).join(', ')}`;
 const world = () => applyChange(s.world, [...changes]);
 
@@ -20,9 +24,9 @@ function choose(next) {
   for (const b of $('scenarios').children) b.setAttribute('aria-pressed', String(b.dataset.id === s.id));
   $('task').textContent = s.task;
   $('mode').textContent = '';
-  for (const id of ['pillars', 'conditions', 'outcome', 'trace', 'changes']) $(id).replaceChildren();
+  for (const id of ['pillars', 'conditions', 'outcome', 'trace', 'changes', 'report']) $(id).replaceChildren();
   $('actionText').textContent = 'No request yet';
-  $('later').hidden = true; $('ask').disabled = false; $('yes').disabled = $('run').disabled = true;
+  $('later').hidden = $('stress').hidden = true; $('ask').disabled = false; $('yes').disabled = $('run').disabled = true;
   slab('WAITING');
 }
 
@@ -58,15 +62,16 @@ async function ask() {
   p.conditions.forEach((c, i) => {
     const post = el('div', '', `pillar ${c.source}`); post.style.animationDelay = `${i * 90}ms`;
     post.append(el('i'), el('i'), el('i')); $('pillars').append(post);
-    $('conditions').append(el('li', `${label(c.path)} ${words[c.op]} ${show(c.value)} · found by ${c.source}`, c.source));
+    $('conditions').append(el('li', `${sentence(c)} · found by ${c.source}`, c.source));
   });
   $('trace').replaceChildren(...p.trace.map((t) => el('li', `${t.agent}: ${t.note}`)));
-  slab('APPROVE?'); $('yes').disabled = false;
+  if (p.disputed) $('outcome').replaceChildren(el('p', 'Warning: the two agents disagree about today\'s facts. Read carefully before you approve.', 'warn'));
+  slab(p.disputed ? 'CHECK THIS' : 'APPROVE?'); $('yes').disabled = false;
 }
 
 function yes() {
   approval = approve(proposal, world());
-  slab('APPROVED', 'yes'); $('yes').disabled = true; $('run').disabled = false; $('later').hidden = false;
+  slab('APPROVED', 'yes'); $('stress').hidden = changes.size > 0; $('yes').disabled = true; $('run').disabled = false; $('later').hidden = false;
 }
 
 function facts() {
@@ -95,7 +100,7 @@ function run() {
   duel.append(
     card('Ordinary agent', fine ? 'Runs it. The policy still allows this.' : 'Runs it anyway. The policy no longer allows this.', fine),
     card('StillTrue', r.run ? (fine ? 'Runs it: every condition still holds.' : 'Ran it, and that was wrong. This change got past the Skeptic.')
-      : `Stops. ${r.broken.map((b) => `${label(b.path)} was ${b.then}, now ${b.now}`).join('. ') || r.why}.${fine ? ' The policy would still allow it, so this stop was not needed.' : ''}`,
+      : `Stops. ${r.broken.map((b) => (b.all ?? [b]).map((x) => `${label(x.path)} was ${x.then}, now ${x.now}`).join(' and ')).join('. ') || r.why}.${fine ? ' The policy would still allow it, so this stop was not needed.' : ''}`,
       r.run === fine));
   $('outcome').replaceChildren(duel);
   $('run').disabled = true;
@@ -105,12 +110,33 @@ function run() {
     again.onclick = () => { approval = null; ask(); };
     $('outcome').append(again);
   } else slab('DONE', 'yes');
+  const mode = $('mode').textContent, save = el('button', 'Download receipt');
+  save.onclick = async () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(await receipt(approval, r, mode), null, 2)], { type: 'application/json' }));
+    Object.assign(document.createElement('a'), { href: url, download: `stilltrue-${s.id}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const reset = el('button', 'Start over'); reset.onclick = () => { choose(s); facts(); };
+  const more = el('div', '', 'actions'); more.append(save, reset); $('outcome').append(more);
+}
+
+// Replay every single change and every pair against the approval the person just gave.
+function stress() {
+  const { singles, pairs } = changesFor(s), tally = score(s, proposal, [...singles, ...pairs]);
+  const table = el('table'), head = el('tr');
+  head.append(...['Approach', 'Wrong runs', 'Needless stops'].map((t) => el('th', t)));
+  table.append(head, ...Object.entries(tally).map(([name, t]) => {
+    const row = el('tr', '', name === 'StillTrue' ? 'ours' : '');
+    row.append(el('td', name), el('td', String(t.wrongRuns)), el('td', String(t.needlessStops))); return row;
+  }));
+  const note = $('mode').textContent.startsWith('Practice') ? ' Practice mode knows the rules, so this shows the mechanism, not AI accuracy.' : '';
+  $('report').replaceChildren(el('p', `${singles.length + pairs.length} changed worlds, scored against the written policy.${note}`), table);
 }
 
 $('scenarios').append(...scenarios.map((x) => {
   const b = el('button', x.title); b.dataset.id = x.id; b.onclick = () => { choose(x); facts(); }; return b;
 }));
-$('ask').onclick = ask; $('yes').onclick = yes; $('run').onclick = run;
+$('stress').onclick = stress; $('ask').onclick = ask; $('yes').onclick = yes; $('run').onclick = run;
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
   addEventListener('pointermove', (e) => $('world3d').style.setProperty('--spin', `${-30 + (e.clientX / innerWidth) * 36}deg`));
 choose(scenarios[0]); facts();

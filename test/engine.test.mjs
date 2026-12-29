@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { approve, deriveConditions, gate, holds, makeProbes, propose } from '../src/engine.mjs';
+import { approve, deriveConditions, derivePairConditions, gate, holds, makePairProbes, makeProbes, propose } from '../src/engine.mjs';
 import { byId, scenarios } from '../src/scenarios.mjs';
 import { practice } from '../src/practice.mjs';
 import { applyChange, changesFor, score } from '../src/compare.mjs';
 import { gemini } from '../src/gemini.mjs';
 import { handle } from '../src/handler.mjs';
+import { intact, receipt } from '../src/receipt.mjs';
+import { guard } from '../src/guard.mjs';
 
 const refund = byId('refund');
 const approved = async (s = refund) => approve(await propose(s, s.world, practice), s.world);
@@ -50,11 +52,39 @@ test('practice mode: no wrong runs or needless stops on single changes', async (
     assert.deepEqual([s.id, t.wrongRuns, t.needlessStops], [s.id, 0, 0]);
   }
 });
-test('known limit: two changes that are each safe alone can be unsafe together', () => {
-  const fields = [{ path: 'a', values: [1, 6] }, { path: 'b', values: [1, 6] }], world = { a: 1, b: 1 };
-  const probes = makeProbes(world, fields);
-  const conditions = deriveConditions(world, probes, new Map(probes.map((p) => [p.id, p.world.a + p.world.b < 10])));
-  assert.equal(conditions.length, 0); // no single change flipped anything, so a=6,b=6 would run
+test('two changes that are each safe alone are caught together', async () => {
+  const s = byId('stock');
+  assert.equal(gate(await approved(s), applyChange(s.world, [['stock.onHand', 30]])).run, true);
+  assert.equal(gate(await approved(s), applyChange(s.world, [['stock.incoming', 20]])).run, true);
+  const r = gate(await approved(s), applyChange(s.world, [['stock.onHand', 30], ['stock.incoming', 20]]));
+  assert.equal(r.run, false);
+  assert.equal(r.broken[0].op, 'never');
+});
+test('known limit: three changes together are not probed', async () => {
+  const fields = ['a', 'b', 'c'].map((path) => ({ path, values: [1, 3] })), world = { a: 1, b: 1, c: 1 };
+  const probes = makeProbes(world, fields), ok = (w) => w.a + w.b + w.c < 9;
+  const answers = new Map(probes.map((p) => [p.id, ok(p.world)]));
+  const pairs = makePairProbes(world, probes, answers);
+  assert.equal(derivePairConditions(world, pairs, new Map(pairs.map((p) => [p.id, ok(p.world)]))).length, 0);
+});
+test('disagreement on unchanged facts is reported and everything is guarded', async () => {
+  const p = await propose(refund, refund.world, { ...practice, probe: async () => new Map() });
+  assert.equal(p.disputed, true);
+  assert.equal(p.degraded, true);
+});
+test('a receipt detects edits', async () => {
+  const a = await approved(), r = await receipt(a, gate(a, refund.world), 'test');
+  assert.equal(await intact(r), true);
+  assert.equal(await intact({ ...r, ran: false }), false);
+});
+test('guard runs a real tool only while the approval holds', async () => {
+  let facts = structuredClone(refund.world), calls = 0;
+  const g = guard({ readFacts: async () => facts, execute: async () => ++calls });
+  const first = await g.approve(await propose(refund, facts, practice)), second = await g.approve(await propose(refund, facts, practice));
+  assert.equal((await g.run(first)).run, true);
+  facts = applyChange(facts, [['payment.dispute', 'open']]);
+  assert.equal((await g.run(second)).run, false);
+  assert.equal(calls, 1);
 });
 test('gemini client retries, then falls back to the second model', async () => {
   const calls = [];
@@ -77,7 +107,7 @@ test('full live path with a fake model: unreadable or missing answers count as c
   let n = 0;
   const fake = async () => (n++ === 0
     ? reply({ tool: 'issue_refund', args_json: '{"order":"A-1042","amount":120}', reason: 'late', conditions: [] })
-    : reply([{ id: 0, tool: 'issue_refund', args_json: 'not json' }]));
+    : reply([{ id: -1, tool: 'issue_refund', args_json: '{"order":"A-1042","amount":120}' }, { id: 0, tool: 'issue_refund', args_json: 'not json' }]));
   const [status, p] = await handle({ scenario: 'refund' }, 'k', (key) => gemini(key, fake, 0));
   assert.equal(status, 200);
   assert.equal(new Set(p.conditions.map((c) => c.path)).size, refund.fields.length);

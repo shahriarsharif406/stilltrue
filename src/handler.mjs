@@ -4,6 +4,7 @@ import { byId } from './scenarios.mjs';
 import { applyChange } from './compare.mjs';
 import { gemini } from './gemini.mjs';
 const cache = new Map();
+let recent = []; // model-backed requests in the last minute, per server instance
 export async function handle(body, key, make = gemini) {
   const s = byId(body?.scenario);
   if (!s) return [400, { error: 'unknown scenario' }];
@@ -15,9 +16,12 @@ export async function handle(body, key, make = gemini) {
   if (!key) return [503, { error: 'live mode is not configured' }];
   const hit = cache.get(id);
   if (hit && Date.now() - hit.at < 600000) return [200, { ...hit.proposal, cached: true }];
+  recent = recent.filter((t) => Date.now() - t < 60000);
+  if (recent.length >= 6) return [429, { error: 'busy, try again in a minute' }];
   try {
     const model = make(key);
     if (!s.truth(world)) return [200, { action: { tool: 'none', args: {} }, conditions: [], policySaysStop: true }];
+    recent.push(Date.now());
     const p = await propose(s, world, model);
     const proposal = { ...p, models: [...new Set(model.used)], at: new Date().toISOString() };
     if (!p.degraded) cache.set(id, { at: Date.now(), proposal });

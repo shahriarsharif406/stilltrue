@@ -5,14 +5,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const str = { type: 'STRING' }, obj = (properties, required = Object.keys(properties)) => ({ type: 'OBJECT', properties, required });
 const arr = (items) => ({ type: 'ARRAY', items });
 
-export function gemini(key, fetchImpl = fetch, wait = 800) {
-  const used = [];
+export function gemini(key, fetchImpl = fetch, wait = 800, budget = 50000) {
+  const used = [], deadline = Date.now() + budget; // one overall time limit, retries included
   async function ask(system, user, schema) {
     let last;
     for (const model of MODELS()) for (let attempt = 0; attempt < 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left <= 0) throw new Error(`model unavailable: out of time${last ? ', ' + last.message : ''}`);
       try {
         const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', signal: AbortSignal.timeout(20000),
+          method: 'POST', signal: AbortSignal.timeout(Math.min(20000, left)),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
             generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: schema } }) });

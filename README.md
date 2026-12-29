@@ -9,6 +9,8 @@ An AI agent asks to do something, a person approves, and the action runs later. 
 2. Change a fact, for example *Bank dispute* to *open*.
 3. Press **Run it now** and compare the two cards.
 4. Try again changing only *Customer note*: StillTrue lets it run.
+5. In *Reorder stock*, set *On hand* to 30 and *On the way* to 20: each is harmless alone, together they block.
+6. After approving, press **Stress test** to replay every single change and pair.
 
 ## Run locally
     node --test                        # tests, no dependencies
@@ -17,6 +19,14 @@ An AI agent asks to do something, a person approves, and the action runs later. 
 
 Without a key the page runs in **practice mode**: a rule-based stand-in that is not an AI. The page says which mode you are in.
 
+## Use it in front of your own tool
+```js
+import { guard } from './src/guard.mjs';
+const g = guard({ readFacts, execute });
+const approval = await g.approve({ action, conditions }); // after a person says yes
+const verdict = await g.run(approval);                    // fresh facts are checked first
+```
+
 ## How it works
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -24,7 +34,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 `node scripts/bench.mjs --live` scores four approaches (run anyway, stop on any change, Planner's conditions only, StillTrue) against each scenario's written policy, for every single change and every pair of changes. Practice-mode numbers only check the mechanism and say nothing about model quality.
 
 ## Limits
-- The Skeptic changes one fact at a time. Two changes that are each safe alone can be unsafe together.
+- The Skeptic changes one and two facts at a time. Three changes that are safe in pairs can be unsafe together.
+- A rule for two numbers assumes moving further in the same direction stays unsafe.
+- A receipt hash detects edits; it is not a signature.
 - Only facts in the snapshot are covered, and only the alternative values listed for them are tried.
 - Numeric bounds come from those listed values, so they can be tighter than the real rule.
 - A wrong Skeptic answer can loosen or tighten a condition. A person still reads the conditions before approving.
