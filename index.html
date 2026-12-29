@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StillTrue — your yes expires when the facts change</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>StillTrue</h1>
+  <p>Your <em>yes</em> expires when the facts change.</p>
+</header>
+<nav id="scenarios" aria-label="Choose a task"></nav>
+<main>
+  <section id="stage" aria-label="The approval and the facts holding it up">
+    <div id="scene" aria-hidden="true"><div id="world3d"><div id="floor"></div><div id="slab"><b id="stamp">WAITING</b><span id="actionText"></span></div><div id="pillars"></div></div></div>
+    <ul id="conditions" aria-live="polite"></ul>
+  </section>
+  <section id="panel">
+    <p id="task"></p>
+    <p id="mode" class="tag"></p>
+    <ol id="steps">
+      <li><button id="ask">1. Let the agent ask</button></li>
+      <li><button id="yes" disabled>2. Approve</button></li>
+      <li id="later" hidden><h2>3. Time passes. Change the world</h2><div id="changes"></div></li>
+      <li><button id="run" disabled>4. Run it now</button></li>
+    </ol>
+    <div id="outcome" aria-live="assertive"></div>
+    <details><summary>Agent trace</summary><ul id="trace"></ul></details>
+  </section>
+</main>
+<footer>All data is invented and nothing real is executed. Combined changes can still slip past: the Skeptic tests one fact at a time.</footer>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

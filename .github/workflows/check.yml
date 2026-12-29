@@ -1,0 +1,26 @@
+name: check
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test
+  live-benchmark:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: env.GEMINI_API_KEY != ''
+        run: node scripts/bench.mjs --live
+      - if: env.GEMINI_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with: { name: live-results, path: bench/results-live.json }
