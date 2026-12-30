@@ -5,6 +5,8 @@
 An AI agent asks to do something, a person approves, and the action runs later. Meanwhile the facts may have changed. StillTrue records *why* the yes was valid and checks those reasons again, in plain code, at the moment of action.
 
 ## Try it (about 60 seconds)
+**Live demo:** https://shahriarsharif406.github.io/stilltrue/ (static host, so it runs in practice mode: rules, not AI)
+
 1. Press **Let the agent ask**, then **Approve**.
 2. Change a fact, for example *Bank dispute* to *open*.
 3. Press **Run it now** and compare the two cards.
