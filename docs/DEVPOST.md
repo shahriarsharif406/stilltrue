@@ -2,6 +2,8 @@
 
 **Name:** StillTrue
 **Tagline:** Your yes expires when the facts change.
+**Live demo:** https://shahriarsharif406.github.io/stilltrue/ (practice mode until a Gemini key is set on a server host)
+**Code:** https://github.com/shahriarsharif406/stilltrue
 
 ## Inspiration
 Approve a refund at 10:00. A bank dispute opens at 10:05. The agent runs it at 10:10, with your approval. Most approval buttons check *who* said yes, not whether the reason is still true.
@@ -16,10 +18,12 @@ JavaScript with no dependencies, Gemini structured output, a shared engine for s
 Stopping on every change is safe but useless. The hard part is telling which changes matter without trusting the model at execution time.
 
 ## Accomplishments
-[FILL after the live benchmark: real numbers only]
+A working approve-change-run loop: a change that matters voids the approval and says why, and an irrelevant one lets it run. Two changes that are each harmless but unsafe together are caught. The engine has 17 passing tests.
+<!-- After the live benchmark, add its real numbers here. -->
 
 ## What we learned
-[FILL after the live benchmark]
+Checking one fact at a time is not enough, so the Skeptic also tries pairs, and three together can still slip past. The gate has to fail closed: a missing answer counts as "the decision changed", and each approval can be used only once.
+<!-- After the live benchmark, add what the real model got wrong. -->
 
 ## What's next
 Testing three facts together, suggesting which facts to watch, and an adapter for agent tool calls.
