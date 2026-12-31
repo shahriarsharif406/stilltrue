@@ -1,6 +1,6 @@
 // node scripts/bench.mjs           practice stand-in (checks the mechanism only)
 // node scripts/bench.mjs --live    real model, needs GEMINI_API_KEY
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { propose, sameAction } from '../src/engine.mjs';
 import { scenarios } from '../src/scenarios.mjs';
 import { practice } from '../src/practice.mjs';
@@ -17,9 +17,11 @@ for (const s of scenarios) {
       models: [...new Set(model.used ?? [])], proposal: p, singles: score(s, p, singles), pairs: score(s, p, pairs) });
   } catch (e) { results.scenarios.push({ id: s.id, error: e.message }); }
 }
+mkdirSync('bench', { recursive: true });
 writeFileSync(`bench/results-${live ? 'live' : 'practice'}.json`, JSON.stringify(results, null, 2));
 for (const r of results.scenarios) {
   console.log(`\n${r.id}${r.error ? ' ERROR ' + r.error : r.degraded ? ' (skeptic unavailable)' : ''}`);
+  if (!r.error) console.log('models', r.models.join(','), '| proposed correctly:', r.proposedCorrectly);
   if (!r.error) for (const set of ['singles', 'pairs']) console.log(set, Object.entries(r[set])
     .map(([n, t]) => `${n}: wrong ${t.wrongRuns}, needless ${t.needlessStops} /${t.total}`).join(' | '));
 }
