@@ -7,6 +7,8 @@ An AI agent asks to do something, a person approves, and the action runs later. 
 ## Try it (about 60 seconds)
 **Live demo:** https://shahriarsharif406.github.io/stilltrue/ (static host, so it runs in practice mode: rules, not AI)
 
+**Video (1 min, practice mode):** https://youtu.be/eE_UTwFtP68
+
 1. Press **Let the agent ask**, then **Approve**.
 2. Change a fact, for example *Bank dispute* to *open*.
 3. Press **Run it now** and compare the two cards.

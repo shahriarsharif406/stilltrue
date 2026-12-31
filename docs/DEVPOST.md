@@ -4,6 +4,7 @@
 **Tagline:** Your yes expires when the facts change.
 **Live demo:** https://shahriarsharif406.github.io/stilltrue/ (practice mode until a Gemini key is set on a server host)
 **Code:** https://github.com/shahriarsharif406/stilltrue
+**Video:** https://youtu.be/eE_UTwFtP68
 
 ## Inspiration
 Approve a refund at 10:00. A bank dispute opens at 10:05. The agent runs it at 10:10, with your approval. Most approval buttons check *who* said yes, not whether the reason is still true.
