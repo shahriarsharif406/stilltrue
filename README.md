@@ -37,6 +37,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Measuring it
 `node scripts/bench.mjs --live` scores four approaches (run anyway, stop on any change, Planner's conditions only, StillTrue) against each scenario's written policy, for every single change and every pair of changes. Practice-mode numbers only check the mechanism and say nothing about model quality.
 
+### Measured result
+
+| Approach | Wrong actions run | Needless stops |
+|---|---|---|
+| Run the approval anyway | 125 / 162 | 0 |
+| Stop on any change | 0 | 37 / 162 |
+| Planner's conditions only | 6 / 162 | 6 / 162 |
+| **StillTrue (Planner + Skeptic + gate)** | **0** | **10 / 162** |
+
+Live run on 31 Dec 2026: 4 hand-written scenarios, 162 single and paired late changes, one run. Every answer came from the fallback model `gemini-3.5-flash-lite`; the primary model returned none. [Run log](https://github.com/shahriarsharif406/stilltrue/actions/runs/52970238971).
+
 ## Limits
 - The Skeptic changes one and two facts at a time. Three changes that are safe in pairs can be unsafe together.
 - A rule for two numbers assumes moving further in the same direction stays unsafe.

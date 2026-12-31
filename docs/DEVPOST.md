@@ -20,11 +20,18 @@ Stopping on every change is safe but useless. The hard part is telling which cha
 
 ## Accomplishments
 A working approve-change-run loop: a change that matters voids the approval and says why, and an irrelevant one lets it run. Two changes that are each harmless but unsafe together are caught. The engine has 17 passing tests.
-<!-- After the live benchmark, add its real numbers here. -->
+| Approach | Wrong actions run | Needless stops |
+|---|---|---|
+| Run the approval anyway | 125 / 162 | 0 |
+| Stop on any change | 0 | 37 / 162 |
+| Planner's conditions only | 6 / 162 | 6 / 162 |
+| **StillTrue (Planner + Skeptic + gate)** | **0** | **10 / 162** |
+
+Live run on 31 Dec 2026: 4 hand-written scenarios, 162 single and paired late changes, one run. Every answer came from the fallback model `gemini-3.5-flash-lite`; the primary model returned none. [Run log](https://github.com/shahriarsharif406/stilltrue/actions/runs/52970238971).
 
 ## What we learned
 Checking one fact at a time is not enough, so the Skeptic also tries pairs, and three together can still slip past. The gate has to fail closed: a missing answer counts as "the decision changed", and each approval can be used only once.
-<!-- After the live benchmark, add what the real model got wrong. -->
+With the real model, the Planner's own conditions still let 6 wrong actions through. The Skeptic's extra checks stopped all 6, but raised needless stops from 6 to 10.
 
 ## What's next
 Testing three facts together, suggesting which facts to watch, and an adapter for agent tool calls.
